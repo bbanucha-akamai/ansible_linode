@@ -9,6 +9,25 @@ specdoc_examples = ['''
     destinations:
       - 12345
     state: present''', '''
+- name: Create an audit stream with data plane logs
+  linode.cloud.monitor_logs_stream:
+    label: "my-data-plane-logs"
+    type: "audit_logs"
+    details:
+      categories:
+        - data_plane
+    destinations:
+      - 12345
+    state: present''', '''
+- name: Update an audit stream's categories
+  linode.cloud.monitor_logs_stream:
+    id: 9876
+    details:
+      categories:
+        - config
+        - login
+        - data_plane
+    state: present''', '''
 - name: Update an existing stream's destinations
   linode.cloud.monitor_logs_stream:
     id: 9876
@@ -25,6 +44,9 @@ result_stream_samples = [
     '''{
         "created": "2025-03-20 01:41:09",
         "created_by": "John Q. Linode",
+        "details": {
+            "categories": ["config", "login"]
+        },
         "destinations": [
             {
                 "details": {

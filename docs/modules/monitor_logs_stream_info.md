@@ -43,6 +43,9 @@ Get info about a Linode Monitor Logs Stream.
         {
                 "created": "2025-03-20 01:41:09",
                 "created_by": "John Q. Linode",
+                "details": {
+                    "categories": ["config", "login"]
+                },
                 "destinations": [
                     {
                         "details": {

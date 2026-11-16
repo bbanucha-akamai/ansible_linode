@@ -28,6 +28,31 @@ A stream defines a flow of logs (like audit logs) to a specific destination.
 ```
 
 ```yaml
+- name: Create an audit stream with data plane logs
+  linode.cloud.monitor_logs_stream:
+    label: "my-data-plane-logs"
+    type: "audit_logs"
+    details:
+      categories:
+        - data_plane
+    destinations:
+      - 12345
+    state: present
+```
+
+```yaml
+- name: Update an audit stream's categories
+  linode.cloud.monitor_logs_stream:
+    id: 9876
+    details:
+      categories:
+        - config
+        - login
+        - data_plane
+    state: present
+```
+
+```yaml
 - name: Update an existing stream's destinations
   linode.cloud.monitor_logs_stream:
     id: 9876
@@ -53,7 +78,7 @@ A stream defines a flow of logs (like audit logs) to a specific destination.
 | `id` | <center>`int`</center> | <center>Optional</center> | The ID of the logs stream. Used to identify an existing stream to update or delete.   |
 | `label` | <center>`str`</center> | <center>Optional</center> | The name of the stream. This is used for display purposes in Akamai Cloud Manager.  **(Updatable)** |
 | `type` | <center>`str`</center> | <center>Optional</center> | The type of stream. This can be ``audit_logs`` for logs consisting of all of the control plane operations for the services in your Linodes, or ``lke_audit_logs`` for log data for your Linode Kubernetes Engine (LKE) enterprise clusters.  **(Choices: `audit_logs`, `lke_audit_logs`)** |
-| [`details` (sub-options)](#details) | <center>`dict`</center> | <center>Optional</center> | Additional details for the stream, based on the selected type. Currently, this only applies to streams with a type of ``lke_audit_logs``.  **(Updatable)** |
+| [`details` (sub-options)](#details) | <center>`dict`</center> | <center>Optional</center> | Additional details for the stream, based on the selected type. Applies to ``audit_logs`` and ``lke_audit_logs`` streams.  **(Updatable)** |
 | `status` | <center>`str`</center> | <center>Optional</center> | The availability status of the stream. While creating or updating, you can pass ``active`` or ``inactive``. Note that the API might return ``provisioning`` while it is being set up.  **(Choices: `active`, `inactive`; Updatable)** |
 | `destinations` | <center>`list`</center> | <center>Optional</center> | List of unique identifiers for the sync points that will receive logs data. At the moment only a single destination is supported by the API.  **(Updatable)** |
 | `wait` | <center>`bool`</center> | <center>Optional</center> | Wait for the stream to finish provisioning before returning.  **(Default: `False`)** |
@@ -63,8 +88,9 @@ A stream defines a flow of logs (like audit logs) to a specific destination.
 
 | Field     | Type | Required | Description                                                                  |
 |-----------|------|----------|------------------------------------------------------------------------------|
+| `categories` | <center>`list`</center> | <center>Optional</center> | The audit log categories to include. Only allowed for ``audit_logs`` streams. On creation, omitted or empty categories let the API select ``config`` and ``login``. On update, a non-empty list replaces the selection; omitted or empty categories preserve it. Order and duplicate entries do not affect the selection. Cannot be combined with LKE settings.  **(Choices: `config`, `login`, `data_plane`)** |
 | `cluster_ids` | <center>`list`</center> | <center>Optional</center> | The unique identifiers for each LKE enterprise cluster.   |
-| `is_auto_add_all_clusters_enabled` | <center>`bool`</center> | <center>Optional</center> | When set to ``true``, newly added LKE enterprise clusters on your account will be included in the stream. If ``false``, only existing LKE enterprise clusters are included.  **(Default: `False`)** |
+| `is_auto_add_all_clusters_enabled` | <center>`bool`</center> | <center>Optional</center> | When set to ``true``, newly added LKE enterprise clusters on your account will be included in the stream. If ``false``, only existing LKE enterprise clusters are included. Defaults to ``false`` when creating an LKE details configuration.   |
 
 ## Return Values
 
@@ -75,6 +101,9 @@ A stream defines a flow of logs (like audit logs) to a specific destination.
         {
                 "created": "2025-03-20 01:41:09",
                 "created_by": "John Q. Linode",
+                "details": {
+                    "categories": ["config", "login"]
+                },
                 "destinations": [
                     {
                         "details": {

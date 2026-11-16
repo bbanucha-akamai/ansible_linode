@@ -3,7 +3,7 @@
 
 """This module contains all the functionality for Monitor Logs Streams."""
 
-from typing import Any, List, Optional, Set
+from typing import Any, List, Optional, Set, Union
 
 from ansible_collections.linode.cloud.plugins.module_utils.doc_fragments import (
     monitor_logs_stream as docs,
@@ -25,7 +25,12 @@ from ansible_specdoc.objects import (
     SpecField,
     SpecReturnValue,
 )
-from linode_api4 import ApiError, LogsStream, LogsStreamDetails
+from linode_api4 import (
+    ApiError,
+    AuditLogsStreamDetails,
+    LogsStream,
+    LogsStreamDetails,
+)
 
 linode_monitor_logs_stream_spec = {
     "id": SpecField(
@@ -60,9 +65,24 @@ linode_monitor_logs_stream_spec = {
         editable=True,
         description=[
             "Additional details for the stream, based on the selected type.",
-            "Currently, this only applies to streams with a type of ``lke_audit_logs``.",
+            "Applies to ``audit_logs`` and ``lke_audit_logs`` streams.",
         ],
         suboptions={
+            "categories": SpecField(
+                type=FieldType.list,
+                element_type=FieldType.string,
+                choices=["config", "login", "data_plane"],
+                required=False,
+                description=[
+                    "The audit log categories to include. Only allowed for ``audit_logs`` streams.",
+                    "On creation, omitted or empty categories let the API "
+                    "select ``config`` and ``login``.",
+                    "On update, a non-empty list replaces the selection; "
+                    "omitted or empty categories preserve it.",
+                    "Order and duplicate entries do not affect the selection.",
+                    "Cannot be combined with LKE settings.",
+                ],
+            ),
             "cluster_ids": SpecField(
                 type=FieldType.list,
                 element_type=FieldType.integer,
@@ -74,11 +94,11 @@ linode_monitor_logs_stream_spec = {
             "is_auto_add_all_clusters_enabled": SpecField(
                 type=FieldType.bool,
                 required=False,
-                default=False,
                 description=[
                     "When set to ``true``, newly added LKE enterprise clusters on your account "
                     "will be included in the stream. "
-                    "If ``false``, only existing LKE enterprise clusters are included."
+                    "If ``false``, only existing LKE enterprise clusters are included.",
+                    "Defaults to ``false`` when creating an LKE details configuration.",
                 ],
             ),
         },
@@ -194,6 +214,26 @@ class LinodeMonitorLogsStream(LinodeModuleBase):
                 return None
             return self.fail(msg=f"Failed to get monitor logs stream: {err}")
 
+    def _build_stream_details(
+        self, stream_type: str, details: dict
+    ) -> Union[AuditLogsStreamDetails, LogsStreamDetails]:
+        details = {
+            key: value for key, value in details.items() if value is not None
+        }
+        if stream_type == "audit_logs":
+            for field in ("cluster_ids", "is_auto_add_all_clusters_enabled"):
+                if field in details:
+                    self.fail(
+                        msg=f"details.{field} is not allowed for audit_logs streams."
+                    )
+            return AuditLogsStreamDetails(categories=details.get("categories"))
+
+        if "categories" in details:
+            self.fail(
+                msg="details.categories is only allowed for audit_logs streams."
+            )
+        return LogsStreamDetails(**details)
+
     def _create_stream(self) -> Any:
         params = self.module.params
         label = params.get("label")
@@ -204,7 +244,7 @@ class LinodeMonitorLogsStream(LinodeModuleBase):
 
         details_obj = None
         if details is not None:
-            details_obj = LogsStreamDetails(**details)
+            details_obj = self._build_stream_details(stream_type, details)
 
         self.results["changed"] = True
         self.register_action(f"Created Logs stream {label}")
@@ -223,6 +263,36 @@ class LinodeMonitorLogsStream(LinodeModuleBase):
                 self.fail(msg=f"Failed to create stream: {e}")
 
         return None
+
+    def _update_stream_details(self, stream: Any, details: dict) -> bool:
+        requested = self._build_stream_details(stream.type, details)
+        current_details = getattr(stream, "details", None)
+        current_details_dict = current_details.dict if current_details else {}
+
+        if isinstance(requested, AuditLogsStreamDetails):
+            if not requested.categories:
+                return False
+            current_categories = current_details_dict.get("categories")
+            if current_categories is None:
+                current_categories = ["config", "login"]
+            if set(requested.categories) == set(current_categories):
+                return False
+            stream.details = requested
+        else:
+            merged_details = current_details_dict.copy()
+            merged_details.update(
+                {
+                    key: value
+                    for key, value in details.items()
+                    if value is not None
+                }
+            )
+            if merged_details == current_details_dict:
+                return False
+            stream.details = LogsStreamDetails(**merged_details)
+
+        self.register_action(f"Updated details for stream {stream.id}")
+        return True
 
     def _update_stream(self, stream: Any) -> Any:
         params = self.module.params
@@ -245,18 +315,8 @@ class LinodeMonitorLogsStream(LinodeModuleBase):
             self.register_action(f"Updated status for stream {stream.id}")
 
         if details is not None:
-            current_details = getattr(stream, "details", None)
-            current_details_dict = (
-                current_details.dict if current_details else {}
-            )
-
-            merged_details = current_details_dict.copy()
-            merged_details.update(details)
-
-            if current_details_dict != merged_details:
-                stream.details = LogsStreamDetails(**merged_details)
+            if self._update_stream_details(stream, details):
                 needs_save = True
-                self.register_action(f"Updated details for stream {stream.id}")
 
         current_dest_ids = (
             [d.id for d in stream.destinations]
