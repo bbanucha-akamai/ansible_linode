@@ -68,17 +68,17 @@ linode_monitor_logs_stream_spec = {
             "Applies to ``audit_logs`` and ``lke_audit_logs`` streams.",
         ],
         suboptions={
-            "categories": SpecField(
+            "sub_types": SpecField(
                 type=FieldType.list,
                 element_type=FieldType.string,
-                choices=["config", "login", "data_plane"],
+                choices=["management_events", "login_events", "data_events"],
                 required=False,
                 description=[
-                    "The audit log categories to include. Only allowed for ``audit_logs`` streams.",
-                    "On creation, omitted or empty categories let the API "
-                    "select ``config`` and ``login``.",
+                    "The audit log subtypes to include. Only allowed for ``audit_logs`` streams.",
+                    "On creation, omitted or empty sub_types let the API "
+                    "select ``management_events`` and ``login_events``.",
                     "On update, a non-empty list replaces the selection; "
-                    "omitted or empty categories preserve it.",
+                    "omitted or empty sub_types preserve it.",
                     "Order and duplicate entries do not affect the selection.",
                     "Cannot be combined with LKE settings.",
                 ],
@@ -226,11 +226,11 @@ class LinodeMonitorLogsStream(LinodeModuleBase):
                     self.fail(
                         msg=f"details.{field} is not allowed for audit_logs streams."
                     )
-            return AuditLogsStreamDetails(categories=details.get("categories"))
+            return AuditLogsStreamDetails(sub_types=details.get("sub_types"))
 
-        if "categories" in details:
+        if "sub_types" in details:
             self.fail(
-                msg="details.categories is only allowed for audit_logs streams."
+                msg="details.sub_types is only allowed for audit_logs streams."
             )
         return LogsStreamDetails(**details)
 
@@ -270,12 +270,12 @@ class LinodeMonitorLogsStream(LinodeModuleBase):
         current_details_dict = current_details.dict if current_details else {}
 
         if isinstance(requested, AuditLogsStreamDetails):
-            if not requested.categories:
+            if not requested.sub_types:
                 return False
-            current_categories = current_details_dict.get("categories")
-            if current_categories is None:
-                current_categories = ["config", "login"]
-            if set(requested.categories) == set(current_categories):
+            current_sub_types = current_details_dict.get("sub_types")
+            if current_sub_types is None:
+                current_sub_types = ["management_events", "login_events"]
+            if set(requested.sub_types) == set(current_sub_types):
                 return False
             stream.details = requested
         else:

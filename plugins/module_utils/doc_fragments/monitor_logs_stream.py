@@ -9,24 +9,24 @@ specdoc_examples = ['''
     destinations:
       - 12345
     state: present''', '''
-- name: Create an audit stream with data plane logs
+- name: Create an audit stream with data events logs
   linode.cloud.monitor_logs_stream:
-    label: "my-data-plane-logs"
+    label: "my-data-events-logs"
     type: "audit_logs"
     details:
-      categories:
-        - data_plane
+      sub_types:
+        - data_events
     destinations:
       - 12345
     state: present''', '''
-- name: Update an audit stream's categories
+- name: Update an audit stream's subtypes
   linode.cloud.monitor_logs_stream:
     id: 9876
     details:
-      categories:
-        - config
-        - login
-        - data_plane
+      sub_types:
+        - management_events
+        - login_events
+        - data_events
     state: present''', '''
 - name: Update an existing stream's destinations
   linode.cloud.monitor_logs_stream:
@@ -45,7 +45,7 @@ result_stream_samples = [
         "created": "2025-03-20 01:41:09",
         "created_by": "John Q. Linode",
         "details": {
-            "categories": ["config", "login"]
+            "sub_types": ["management_events", "login_events"]
         },
         "destinations": [
             {

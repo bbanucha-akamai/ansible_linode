@@ -28,27 +28,27 @@ A stream defines a flow of logs (like audit logs) to a specific destination.
 ```
 
 ```yaml
-- name: Create an audit stream with data plane logs
+- name: Create an audit stream with data events logs
   linode.cloud.monitor_logs_stream:
-    label: "my-data-plane-logs"
+    label: "my-data-events-logs"
     type: "audit_logs"
     details:
-      categories:
-        - data_plane
+      sub_types:
+        - data_events
     destinations:
       - 12345
     state: present
 ```
 
 ```yaml
-- name: Update an audit stream's categories
+- name: Update an audit stream's subtypes
   linode.cloud.monitor_logs_stream:
     id: 9876
     details:
-      categories:
-        - config
-        - login
-        - data_plane
+      sub_types:
+        - management_events
+        - login_events
+        - data_events
     state: present
 ```
 
@@ -88,7 +88,7 @@ A stream defines a flow of logs (like audit logs) to a specific destination.
 
 | Field     | Type | Required | Description                                                                  |
 |-----------|------|----------|------------------------------------------------------------------------------|
-| `categories` | <center>`list`</center> | <center>Optional</center> | The audit log categories to include. Only allowed for ``audit_logs`` streams. On creation, omitted or empty categories let the API select ``config`` and ``login``. On update, a non-empty list replaces the selection; omitted or empty categories preserve it. Order and duplicate entries do not affect the selection. Cannot be combined with LKE settings.  **(Choices: `config`, `login`, `data_plane`)** |
+| `sub_types` | <center>`list`</center> | <center>Optional</center> | The audit log subtypes to include. Only allowed for ``audit_logs`` streams. On creation, omitted or empty sub_types let the API select ``management_events`` and ``login_events``. On update, a non-empty list replaces the selection; omitted or empty sub_types preserve it. Order and duplicate entries do not affect the selection. Cannot be combined with LKE settings.  **(Choices: `management_events`, `login_events`, `data_events`)** |
 | `cluster_ids` | <center>`list`</center> | <center>Optional</center> | The unique identifiers for each LKE enterprise cluster.   |
 | `is_auto_add_all_clusters_enabled` | <center>`bool`</center> | <center>Optional</center> | When set to ``true``, newly added LKE enterprise clusters on your account will be included in the stream. If ``false``, only existing LKE enterprise clusters are included. Defaults to ``false`` when creating an LKE details configuration.   |
 
@@ -102,7 +102,7 @@ A stream defines a flow of logs (like audit logs) to a specific destination.
                 "created": "2025-03-20 01:41:09",
                 "created_by": "John Q. Linode",
                 "details": {
-                    "categories": ["config", "login"]
+                    "sub_types": ["management_events", "login_events"]
                 },
                 "destinations": [
                     {
